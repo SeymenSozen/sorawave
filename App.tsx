@@ -1,88 +1,24 @@
-<<<<<<< Updated upstream
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, StatusBar, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Image,
+  ScrollView,
+  StatusBar,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from 'react-native';
 import auth from '@react-native-firebase/auth';
-import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { getProfile, UserProfile } from './src/services/auth';
 import HomeScreen from './src/screens/HomeScreen';
 import LoginScreen from './src/screens/LoginScreen';
 import RegisterScreen from './src/screens/RegisterScreen';
 
-export default function App() {
-  const [initializing, setInitializing] = useState(true);
-  const [profile, setProfile] = useState<UserProfile | null>(null);
-  const [showRegister, setShowRegister] = useState(false);
-
-  useEffect(() => {
-    // Oturum durumunu dinler: giriş/çıkış/uygulama yeniden açılışı
-    return auth().onAuthStateChanged(async user => {
-      if (!user) {
-        setProfile(null);
-        setInitializing(false);
-        return;
-      }
-      try {
-        // Kayıt sırasında profil henüz yazılmamış olabilir; kısa süre tekrar dene
-        let p = await getProfile(user.uid);
-        for (let i = 0; !p && i < 3; i++) {
-          await new Promise<void>(r => setTimeout(() => r(), 500));
-          p = await getProfile(user.uid);
-        }
-        setProfile(p);
-      } catch {
-        setProfile(null);
-      }
-      setInitializing(false);
-    });
-  }, []);
-
-  let content;
-  if (initializing) {
-    content = (
-      <View
-        style={{
-          flex: 1,
-          backgroundColor: '#000',
-          justifyContent: 'center',
-        }}>
-        <ActivityIndicator color="#fff" />
-      </View>
-    );
-  } else if (profile) {
-    content = <HomeScreen profile={profile} />;
-  } else if (showRegister) {
-    content = (
-      <RegisterScreen
-        onNavigateToLogin={() => setShowRegister(false)}
-        onRegistered={setProfile}
-      />
-    );
-  } else {
-    content = <LoginScreen onNavigateToRegister={() => setShowRegister(true)} />;
-  }
-
-  return (
-    <SafeAreaProvider>
-      <StatusBar barStyle="light-content" />
-      {content}
-    </SafeAreaProvider>
-  );
-}
-=======
-import React, { useState, useEffect } from 'react';
-import {
-  StyleSheet,
-  Text,
-  View,
-  TouchableOpacity,
-  TextInput,
-  ScrollView,
-  StatusBar,
-  Image,
-} from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-
-type Role = 'home' | 'musician' | 'listener';
+type ActiveMode = 'auto' | 'musician' | 'listener';
+type AuthView = 'none' | 'login' | 'register';
 
 interface PhotoOption {
   id: number;
@@ -142,30 +78,74 @@ const INITIAL_POSTS: ConcertPost[] = [
   },
 ];
 
-function App(): React.JSX.Element {
-  const [showSplash, setShowSplash] = useState<boolean>(true);
-  const [activeRole, setActiveRole] = useState<Role>('home');
+function resolveRoleFromProfile(profile: UserProfile | null): 'musician' | 'listener' {
+  const rawRole = String(
+    (profile as (UserProfile & { role?: string; userType?: string }) | null)?.role ??
+      (profile as (UserProfile & { role?: string; userType?: string }) | null)?.userType ??
+      '',
+  ).toLowerCase();
+
+  if (rawRole.includes('music') || rawRole.includes('sanat') || rawRole.includes('muzis')) {
+    return 'musician';
+  }
+  return 'listener';
+}
+
+export default function App() {
+  const [initializing, setInitializing] = useState(true);
+  const [splashDone, setSplashDone] = useState(false);
+  const [profile, setProfile] = useState<UserProfile | null>(null);
+  const [showRegister, setShowRegister] = useState(false);
+
+  // Arayuz rol ve auth ekran gecisleri (backend akisini bozmaz)
+  const [activeMode, setActiveMode] = useState<ActiveMode>('auto');
+  const [authView, setAuthView] = useState<AuthView>('none');
+
+  // Muzisyen / Sanatci paylasim state'leri
   const [posts, setPosts] = useState<ConcertPost[]>(INITIAL_POSTS);
-
-  const [bandName, setBandName] = useState<string>('');
-  const [songTitle, setSongTitle] = useState<string>('');
-  const [concertVenue, setConcertVenue] = useState<string>('');
-  const [note, setNote] = useState<string>('');
+  const [bandName, setBandName] = useState('');
+  const [songTitle, setSongTitle] = useState('');
+  const [concertVenue, setConcertVenue] = useState('');
+  const [note, setNote] = useState('');
   const [selectedPhotoId, setSelectedPhotoId] = useState<number>(0);
-  const [statusMessage, setStatusMessage] = useState<string>('');
+  const [statusMessage, setStatusMessage] = useState('');
 
-  const [listenerLocation, setListenerLocation] = useState<string>(
+  // Dinleyici konum state'i
+  const [listenerLocation, setListenerLocation] = useState(
     'Ankara, Turkiye (Kizilay Bolgesi)',
   );
-  const [locationInput, setLocationInput] = useState<string>(
+  const [locationInput, setLocationInput] = useState(
     'Ankara, Turkiye (Kizilay Bolgesi)',
   );
 
   useEffect(() => {
-    const timer = setTimeout(() => {
-      setShowSplash(false);
+    const splashTimer = setTimeout(() => {
+      setSplashDone(true);
     }, 1000);
-    return () => clearTimeout(timer);
+    return () => clearTimeout(splashTimer);
+  }, []);
+
+  useEffect(() => {
+    // Oturum durumunu dinler: giris/cikis/uygulama yeniden acilisi
+    return auth().onAuthStateChanged(async user => {
+      if (!user) {
+        setProfile(null);
+        setInitializing(false);
+        return;
+      }
+      try {
+        // Kayit sirasinda profil henuz yazilmamis olabilir; kisa sure tekrar dene
+        let p = await getProfile(user.uid);
+        for (let i = 0; !p && i < 3; i++) {
+          await new Promise<void>(r => setTimeout(() => r(), 500));
+          p = await getProfile(user.uid);
+        }
+        setProfile(p);
+      } catch {
+        setProfile(null);
+      }
+      setInitializing(false);
+    });
   }, []);
 
   const getPhotoUri = (photoId: number): string => {
@@ -179,10 +159,14 @@ function App(): React.JSX.Element {
       return;
     }
 
+    const defaultBand =
+      profile && (profile as UserProfile & { displayName?: string }).displayName
+        ? String((profile as UserProfile & { displayName?: string }).displayName)
+        : 'Bagimsiz Sanatci';
+
     const newItem: ConcertPost = {
       id: String(Date.now()),
-      bandName:
-        bandName.trim().length > 0 ? bandName.trim() : 'Bagimsiz Sanatci',
+      bandName: bandName.trim().length > 0 ? bandName.trim() : defaultBand,
       songTitle: songTitle.trim(),
       concertVenue: concertVenue.trim(),
       note:
@@ -223,184 +207,135 @@ function App(): React.JSX.Element {
     }
   };
 
-  if (showSplash) {
-    return (
-      <View style={styles.splashScreen}>
-        <StatusBar barStyle="light-content" />
-        <Text style={styles.splashTitle}>KonserKesfi</Text>
-        <Text style={styles.splashSubtitle}>Sahneleri ve Sarkilari Kesfet</Text>
-      </View>
-    );
-  }
-
-  if (activeRole === 'home') {
-    return (
-      <SafeAreaView style={styles.screen}>
-        <StatusBar barStyle="light-content" />
-
-        <View style={styles.heroBox}>
-          <Text style={styles.brandBadge}>ACILIS EKRANI</Text>
-          <Text style={styles.heroTitle}>KonserKesfi</Text>
-          <Text style={styles.heroDesc}>
-            Devam etmek icin kategorini sec: Muzisyen/Sanatci paneli mi,
-            Dinleyici akisi mi?
-          </Text>
-        </View>
-
-        <View style={styles.roleButtons}>
-          <TouchableOpacity
-            style={styles.musicianBtn}
-            onPress={() => {
-              setStatusMessage('');
-              setActiveRole('musician');
-            }}>
-            <Text style={styles.musicianBtnText}>Muzisyen / Sanatci</Text>
-            <Text style={styles.musicianBtnSub}>
-              Sarki paylas, resim ekle, grubunu ve konser alanini belirle
-            </Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={styles.listenerBtn}
-            onPress={() => setActiveRole('listener')}>
-            <Text style={styles.listenerBtnText}>Dinleyici</Text>
-            <Text style={styles.listenerBtnSub}>
-              Eklenenleri begen ve kendi konumunu gor
-            </Text>
-          </TouchableOpacity>
-        </View>
-      </SafeAreaView>
-    );
-  }
-
-  if (activeRole === 'musician') {
-    return (
-      <SafeAreaView style={styles.screen}>
-        <StatusBar barStyle="light-content" />
-
-        <View style={styles.headerBar}>
-          <TouchableOpacity
-            style={styles.backButton}
-            onPress={() => setActiveRole('home')}>
-            <Text style={styles.backButtonText}>KonserKesfi</Text>
-          </TouchableOpacity>
-          <Text style={styles.headerBarTitle}>Muzisyen / Sanatci</Text>
-          <TouchableOpacity
-            style={styles.switchButton}
-            onPress={() => setActiveRole('listener')}>
-            <Text style={styles.switchButtonText}>Dinleyici</Text>
-          </TouchableOpacity>
-        </View>
-
-        <ScrollView contentContainerStyle={styles.scrollBody}>
-          <Text style={styles.heading}>Grubun ve Sarkin</Text>
-
-          <TextInput
-            style={styles.field}
-            placeholder="Grup veya Sanatci Adi"
-            placeholderTextColor="#888888"
-            value={bandName}
-            onChangeText={setBandName}
-          />
-
-          <TextInput
-            style={styles.field}
-            placeholder="Paylasilacak Sarki Adi"
-            placeholderTextColor="#888888"
-            value={songTitle}
-            onChangeText={setSongTitle}
-          />
-
-          <Text style={styles.heading}>Konser Vereceginiz Alan</Text>
-          <TextInput
-            style={styles.field}
-            placeholder="Konser Alani / Mekan ve Semt"
-            placeholderTextColor="#888888"
-            value={concertVenue}
-            onChangeText={setConcertVenue}
-          />
-
-          <Text style={styles.heading}>Grup / Sarki Resmi Ekle</Text>
-          <View style={styles.photoSelectorRow}>
-            {PHOTO_OPTIONS.map(opt => {
-              const active = selectedPhotoId === opt.id;
-              return (
-                <TouchableOpacity
-                  key={opt.id}
-                  style={[styles.photoChip, active && styles.photoChipActive]}
-                  onPress={() => setSelectedPhotoId(opt.id)}>
-                  <Text
-                    style={[
-                      styles.photoChipText,
-                      active && styles.photoChipTextActive,
-                    ]}>
-                    {opt.label}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
-          </View>
-
-          <Image
-            source={{ uri: getPhotoUri(selectedPhotoId) }}
-            style={styles.previewImage}
-            resizeMode="cover"
-          />
-
-          <TextInput
-            style={[styles.field, styles.noteField]}
-            placeholder="Grubun ve konserin hakkinda kisa not..."
-            placeholderTextColor="#888888"
-            value={note}
-            onChangeText={setNote}
-            multiline
-          />
-
-          {statusMessage.length > 0 ? (
-            <Text style={styles.statusText}>{statusMessage}</Text>
-          ) : null}
-
-          <TouchableOpacity style={styles.publishBtn} onPress={handlePublish}>
-            <Text style={styles.publishBtnText}>Paylasimi Yayinla</Text>
-          </TouchableOpacity>
-
-          <Text style={[styles.heading, { marginTop: 20 }]}>
-            Eklediklerin ({posts.length})
-          </Text>
-
-          {posts.map(post => (
-            <View key={post.id} style={styles.postCard}>
-              <Image
-                source={{ uri: getPhotoUri(post.photoId) }}
-                style={styles.cardImage}
-                resizeMode="cover"
-              />
-              <Text style={styles.postTitle}>{post.songTitle}</Text>
-              <Text style={styles.postBand}>Grup: {post.bandName}</Text>
-              <Text style={styles.postVenue}>Konser Alani: {post.concertVenue}</Text>
-              <Text style={styles.postNote}>{post.note}</Text>
-              <Text style={styles.postLikes}>Begeni: {post.likes}</Text>
-            </View>
-          ))}
-        </ScrollView>
-      </SafeAreaView>
-    );
-  }
-
-  return (
+  const renderMusicianScreen = () => (
     <SafeAreaView style={styles.screen}>
-      <StatusBar barStyle="light-content" />
-
       <View style={styles.headerBar}>
         <TouchableOpacity
           style={styles.backButton}
-          onPress={() => setActiveRole('home')}>
+          onPress={() => setActiveMode('auto')}>
+          <Text style={styles.backButtonText}>KonserKesfi</Text>
+        </TouchableOpacity>
+        <Text style={styles.headerBarTitle}>Muzisyen / Sanatci</Text>
+        <TouchableOpacity
+          style={styles.switchButton}
+          onPress={() => setActiveMode('listener')}>
+          <Text style={styles.switchButtonText}>Dinleyici</Text>
+        </TouchableOpacity>
+      </View>
+
+      <ScrollView contentContainerStyle={styles.scrollBody}>
+        <Text style={styles.heading}>Grubun ve Sarkin</Text>
+
+        <TextInput
+          style={styles.field}
+          placeholder="Grup veya Sanatci Adi"
+          placeholderTextColor="#888888"
+          value={bandName}
+          onChangeText={setBandName}
+        />
+
+        <TextInput
+          style={styles.field}
+          placeholder="Paylasilacak Sarki Adi"
+          placeholderTextColor="#888888"
+          value={songTitle}
+          onChangeText={setSongTitle}
+        />
+
+        <Text style={styles.heading}>Konser Vereceginiz Alan</Text>
+        <TextInput
+          style={styles.field}
+          placeholder="Konser Alani / Mekan ve Semt"
+          placeholderTextColor="#888888"
+          value={concertVenue}
+          onChangeText={setConcertVenue}
+        />
+
+        <Text style={styles.heading}>Grup / Sarki Resmi Ekle</Text>
+        <View style={styles.photoSelectorRow}>
+          {PHOTO_OPTIONS.map(opt => {
+            const active = selectedPhotoId === opt.id;
+            return (
+              <TouchableOpacity
+                key={opt.id}
+                style={[styles.photoChip, active && styles.photoChipActive]}
+                onPress={() => setSelectedPhotoId(opt.id)}>
+                <Text
+                  style={[
+                    styles.photoChipText,
+                    active && styles.photoChipTextActive,
+                  ]}>
+                  {opt.label}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+
+        <Image
+          source={{ uri: getPhotoUri(selectedPhotoId) }}
+          style={styles.previewImage}
+          resizeMode="cover"
+        />
+
+        <TextInput
+          style={[styles.field, styles.noteField]}
+          placeholder="Grubun ve konserin hakkinda kisa not..."
+          placeholderTextColor="#888888"
+          value={note}
+          onChangeText={setNote}
+          multiline
+        />
+
+        {statusMessage.length > 0 ? (
+          <Text style={styles.statusText}>{statusMessage}</Text>
+        ) : null}
+
+        <TouchableOpacity style={styles.publishBtn} onPress={handlePublish}>
+          <Text style={styles.publishBtnText}>Paylasimi Yayinla</Text>
+        </TouchableOpacity>
+
+        {profile ? (
+          <View style={styles.homeBridgeCard}>
+            <Text style={styles.homeBridgeTitle}>Hesap / Profil Ekranı</Text>
+            <HomeScreen profile={profile} />
+          </View>
+        ) : null}
+
+        <Text style={[styles.heading, { marginTop: 12 }]}>
+          Eklediklerin ({posts.length})
+        </Text>
+
+        {posts.map(post => (
+          <View key={post.id} style={styles.postCard}>
+            <Image
+              source={{ uri: getPhotoUri(post.photoId) }}
+              style={styles.cardImage}
+              resizeMode="cover"
+            />
+            <Text style={styles.postTitle}>{post.songTitle}</Text>
+            <Text style={styles.postBand}>Grup: {post.bandName}</Text>
+            <Text style={styles.postVenue}>Konser Alani: {post.concertVenue}</Text>
+            <Text style={styles.postNote}>{post.note}</Text>
+            <Text style={styles.postLikes}>Begeni: {post.likes}</Text>
+          </View>
+        ))}
+      </ScrollView>
+    </SafeAreaView>
+  );
+
+  const renderListenerScreen = () => (
+    <SafeAreaView style={styles.screen}>
+      <View style={styles.headerBar}>
+        <TouchableOpacity
+          style={styles.backButton}
+          onPress={() => setActiveMode('auto')}>
           <Text style={styles.backButtonText}>KonserKesfi</Text>
         </TouchableOpacity>
         <Text style={styles.headerBarTitle}>Dinleyici</Text>
         <TouchableOpacity
           style={styles.switchButton}
-          onPress={() => setActiveRole('musician')}>
+          onPress={() => setActiveMode('musician')}>
           <Text style={styles.switchButtonText}>Muzisyen</Text>
         </TouchableOpacity>
       </View>
@@ -455,6 +390,131 @@ function App(): React.JSX.Element {
       </ScrollView>
     </SafeAreaView>
   );
+
+  let content;
+  if (!splashDone || initializing) {
+    content = (
+      <View style={styles.splashScreen}>
+        <Text style={styles.splashTitle}>KonserKesfi</Text>
+        <Text style={styles.splashSubtitle}>Sahneleri ve Sarkilari Kesfet</Text>
+        <ActivityIndicator color="#1DB954" style={{ marginTop: 18 }} />
+      </View>
+    );
+  } else if (activeMode === 'musician') {
+    content = renderMusicianScreen();
+  } else if (activeMode === 'listener') {
+    content = renderListenerScreen();
+  } else if (profile) {
+    const inferredRole = resolveRoleFromProfile(profile);
+    content =
+      inferredRole === 'musician' ? renderMusicianScreen() : renderListenerScreen();
+  } else if (authView === 'register' || showRegister) {
+    content = (
+      <SafeAreaView style={styles.screen}>
+        <View style={styles.headerBar}>
+          <TouchableOpacity
+            style={styles.backButton}
+            onPress={() => {
+              setShowRegister(false);
+              setAuthView('none');
+            }}>
+            <Text style={styles.backButtonText}>Acilis</Text>
+          </TouchableOpacity>
+          <Text style={styles.headerBarTitle}>Kayit Ol</Text>
+          <View style={{ width: 54 }} />
+        </View>
+        <RegisterScreen
+          onNavigateToLogin={() => {
+            setShowRegister(false);
+            setAuthView('login');
+          }}
+          onRegistered={p => {
+            setProfile(p);
+            setAuthView('none');
+          }}
+        />
+      </SafeAreaView>
+    );
+  } else if (authView === 'login') {
+    content = (
+      <SafeAreaView style={styles.screen}>
+        <View style={styles.headerBar}>
+          <TouchableOpacity
+            style={styles.backButton}
+            onPress={() => setAuthView('none')}>
+            <Text style={styles.backButtonText}>Acilis</Text>
+          </TouchableOpacity>
+          <Text style={styles.headerBarTitle}>Giris Yap</Text>
+          <View style={{ width: 54 }} />
+        </View>
+        <LoginScreen
+          onNavigateToRegister={() => {
+            setShowRegister(true);
+            setAuthView('register');
+          }}
+        />
+      </SafeAreaView>
+    );
+  } else {
+    content = (
+      <SafeAreaView style={styles.screen}>
+        <View style={styles.heroBox}>
+          <Text style={styles.brandBadge}>ACILIS EKRANI</Text>
+          <Text style={styles.heroTitle}>KonserKesfi</Text>
+          <Text style={styles.heroDesc}>
+            Muzisyen/Sanatci veya Dinleyici kategorisini secerek devam et.
+          </Text>
+        </View>
+
+        <View style={styles.roleButtons}>
+          <TouchableOpacity
+            style={styles.musicianBtn}
+            onPress={() => {
+              setStatusMessage('');
+              setActiveMode('musician');
+            }}>
+            <Text style={styles.musicianBtnText}>Muzisyen / Sanatci</Text>
+            <Text style={styles.musicianBtnSub}>
+              Sarki paylas, resim ekle, grubunu ve konser alanini belirle
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.listenerBtn}
+            onPress={() => setActiveMode('listener')}>
+            <Text style={styles.listenerBtnText}>Dinleyici</Text>
+            <Text style={styles.listenerBtnSub}>
+              Eklenenleri begen ve kendi konumunu gor
+            </Text>
+          </TouchableOpacity>
+
+          <View style={styles.authRow}>
+            <TouchableOpacity
+              style={styles.authSmallBtn}
+              onPress={() => setAuthView('login')}>
+              <Text style={styles.authSmallBtnText}>Giris Yap</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.authSmallBtn}
+              onPress={() => {
+                setShowRegister(true);
+                setAuthView('register');
+              }}>
+              <Text style={styles.authSmallBtnText}>Kayit Ol</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  return (
+    <SafeAreaProvider>
+      <StatusBar barStyle="light-content" />
+      {content}
+    </SafeAreaProvider>
+  );
 }
 
 const styles = StyleSheet.create({
@@ -507,7 +567,7 @@ const styles = StyleSheet.create({
   },
   roleButtons: {
     paddingHorizontal: 20,
-    paddingBottom: 36,
+    paddingBottom: 32,
     gap: 14,
   },
   musicianBtn: {
@@ -541,6 +601,25 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: '#B3B3B3',
     marginTop: 4,
+  },
+  authRow: {
+    flexDirection: 'row',
+    gap: 10,
+    marginTop: 2,
+  },
+  authSmallBtn: {
+    flex: 1,
+    backgroundColor: '#181818',
+    borderWidth: 1,
+    borderColor: '#333333',
+    borderRadius: 14,
+    paddingVertical: 11,
+    alignItems: 'center',
+  },
+  authSmallBtnText: {
+    color: '#FFFFFF',
+    fontSize: 13,
+    fontWeight: '600',
   },
   headerBar: {
     flexDirection: 'row',
@@ -652,6 +731,19 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: 'bold',
   },
+  homeBridgeCard: {
+    backgroundColor: '#181818',
+    borderWidth: 1,
+    borderColor: '#282828',
+    borderRadius: 14,
+    padding: 12,
+    gap: 8,
+  },
+  homeBridgeTitle: {
+    color: '#B3B3B3',
+    fontSize: 12,
+    fontWeight: 'bold',
+  },
   locationBox: {
     backgroundColor: '#19241D',
     borderWidth: 1,
@@ -754,6 +846,3 @@ const styles = StyleSheet.create({
     color: '#000000',
   },
 });
-
-export default App;
->>>>>>> Stashed changes

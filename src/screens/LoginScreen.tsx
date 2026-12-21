@@ -41,7 +41,7 @@ export default function LoginScreen({ onNavigateToRegister }: Props) {
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       style={styles.container}>
       <View style={styles.inner}>
-        <Text style={styles.logo}>SoraWave</Text>
+        <Text style={styles.logo}>IndieVibe</Text>
         <Text style={styles.subtitle}>Hesabına giriş yap</Text>
 
         <View style={styles.form}>

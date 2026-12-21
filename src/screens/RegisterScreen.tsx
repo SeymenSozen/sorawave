@@ -57,7 +57,7 @@ export default function RegisterScreen({
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       style={styles.container}>
       <View style={styles.inner}>
-        <Text style={styles.logo}>SoraWave</Text>
+        <Text style={styles.logo}>IndieVibe</Text>
         <Text style={styles.subtitle}>Hesap oluştur</Text>
 
         <View style={styles.form}>
