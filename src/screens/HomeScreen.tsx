@@ -7,7 +7,9 @@ export default function HomeScreen({ profile }: { profile: UserProfile }) {
   const isMusician = profile.role === 'musician';
   return (
     <View style={s.container}>
-      <Text style={s.title}>Merhaba, {profile.displayName}</Text>
+      <Text style={s.title}>
+        Merhaba, {profile.username ? `@${profile.username}` : profile.displayName}
+      </Text>
       <Text style={s.role}>
         {isMusician ? '🎸 Müzisyen hesabı' : '🎧 Dinleyici hesabı'}
       </Text>

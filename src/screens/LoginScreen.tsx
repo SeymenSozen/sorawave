@@ -18,18 +18,18 @@ interface Props {
 
 // Giriş başarılı olunca App.tsx içindeki auth listener oturumu otomatik algılar.
 export default function LoginScreen({ onNavigateToRegister }: Props) {
-  const [email, setEmail] = useState('');
+  const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
 
   const handleLogin = async () => {
-    if (!email.trim() || !password) {
-      Alert.alert('Hata', 'E-posta ve şifre boş bırakılamaz.');
+    if (!identifier.trim() || !password) {
+      Alert.alert('Hata', 'E-posta/kullanıcı adı ve şifre boş bırakılamaz.');
       return;
     }
     setLoading(true);
     try {
-      await login(email.trim(), password);
+      await login(identifier.trim(), password);
     } catch (e: any) {
       Alert.alert('Giriş başarısız', getErrorMessage(e?.code));
       setLoading(false);
@@ -47,13 +47,13 @@ export default function LoginScreen({ onNavigateToRegister }: Props) {
         <View style={styles.form}>
           <TextInput
             style={styles.input}
-            placeholder="E-posta"
+            placeholder="E-posta veya kullanıcı adı"
             placeholderTextColor="#666666"
             autoCapitalize="none"
             autoCorrect={false}
             keyboardType="email-address"
-            value={email}
-            onChangeText={setEmail}
+            value={identifier}
+            onChangeText={setIdentifier}
           />
           <TextInput
             style={styles.input}
