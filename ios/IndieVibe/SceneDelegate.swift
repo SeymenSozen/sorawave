@@ -30,7 +30,7 @@ class SceneDelegate: RCTDefaultReactNativeFactoryDelegate, UIWindowSceneDelegate
     #endif
     
     reactNativeFactory?.startReactNative(
-      withModuleName: "IndieVibe",
+      withModuleName: "SoraWave",
       in: window,
       connectionOptions: connectionOptions
     )
